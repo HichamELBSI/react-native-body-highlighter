@@ -161,6 +161,29 @@ const styles = StyleSheet.create({
 | defaultFill         | No       | `string` - Default fill color for body parts. Defaults to `#3f3f3f`                                           |
 | defaultStroke       | No       | `string` - Default stroke color for body parts. Defaults to `none`                                            |
 | defaultStrokeWidth  | No       | `number` - Default stroke width for body parts. Defaults to `0`                                               |
+| renderPart          | No       | `(context) => ReactNode` - Custom renderer for each SVG path segment                                         |
+
+### Custom body part rendering
+
+Use `renderPart` to replace the default SVG path renderer. It is called for each path segment and receives the part slug, side, whether that segment is selected by `data`, its intensity, and the segment's SVG path string. When `renderPart` is omitted, the default rendering and styling behavior is unchanged.
+
+```jsx
+import Body from "react-native-body-highlighter";
+import { Path } from "react-native-svg";
+
+<Body
+  data={[{ slug: "chest", intensity: 2, side: "left" }]}
+  renderPart={({ slug, side, selected, intensity, path }) => (
+    <Path
+      d={path}
+      fill={selected ? (intensity > 1 ? "#e84393" : "#fd79a8") : "#3f3f3f"}
+      id={`${slug}-${side ?? "common"}`}
+    />
+  )}
+/>
+```
+
+`side` is `left` or `right` for paired path segments and `undefined` for common segments. The callback can return any React node supported inside an SVG wrapper, such as a custom `Path`, gradient, or SVG icon.
 
 ## BodyPart object model
 

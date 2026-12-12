@@ -1,5 +1,6 @@
 import React from "react";
 import { render } from "@testing-library/react-native";
+import { Path } from "react-native-svg";
 import Body from "../index";
 
 describe("Body Component", () => {
@@ -11,6 +12,37 @@ describe("Body Component", () => {
   it("should render the body component", () => {
     const { toJSON } = render(<Body data={mockData} />);
     expect(toJSON()).toBeTruthy();
+  });
+
+  it("should call renderPart with path and selection context", () => {
+    const renderPart = jest.fn(({ path }) => <Path testID="custom-part" d={path} />);
+
+    const { getAllByTestId } = render(
+      <Body
+        data={[{ slug: "chest", intensity: 2, side: "left" }]}
+        renderPart={renderPart}
+      />
+    );
+
+    expect(getAllByTestId("custom-part").length).toBeGreaterThan(0);
+    expect(renderPart).toHaveBeenCalledWith(
+      expect.objectContaining({
+        slug: "chest",
+        side: "left",
+        selected: true,
+        intensity: 2,
+        path: expect.any(String),
+      })
+    );
+    expect(renderPart).toHaveBeenCalledWith(
+      expect.objectContaining({
+        slug: "chest",
+        side: "right",
+        selected: false,
+        intensity: undefined,
+        path: expect.any(String),
+      })
+    );
   });
 
   describe("Per-Part Style Props", () => {

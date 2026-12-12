@@ -58,6 +58,14 @@ export interface ExtendedBodyPart extends BodyPart {
   styles?: BodyPartStyles;
 }
 
+export interface BodyPartRenderContext {
+  slug?: Slug;
+  side?: "left" | "right";
+  selected: boolean;
+  intensity?: number;
+  path: string;
+}
+
 export type BodyProps = {
   colors?: ReadonlyArray<string>;
   data: ReadonlyArray<ExtendedBodyPart>;
@@ -71,6 +79,7 @@ export type BodyProps = {
   defaultFill?: string;
   defaultStroke?: string;
   defaultStrokeWidth?: number;
+  renderPart?: (context: BodyPartRenderContext) => React.ReactNode;
 };
 
 const comparison = (a: ExtendedBodyPart, b: ExtendedBodyPart) =>
@@ -88,7 +97,8 @@ const Body = ({
   hiddenParts = [],
   defaultFill = "#3f3f3f",
   defaultStroke = "none",
-  defaultStrokeWidth = 0
+  defaultStrokeWidth = 0,
+  renderPart,
 }: BodyProps) => {
   const getPartStyles = useCallback(
     (bodyPart: ExtendedBodyPart): BodyPartStyles => {
@@ -169,6 +179,58 @@ const Body = ({
 
   const isPartDisabled = (slug?: Slug) => slug && disabledParts.includes(slug);
 
+  const renderBodyPartPath = (
+    bodyPart: ExtendedBodyPart,
+    path: string,
+    pathSide: "left" | "right" | undefined,
+    fillColor: string | undefined,
+    includeAccessibility: boolean
+  ) => {
+    const selectedPart = data.find(
+      (part) =>
+        part.slug === bodyPart.slug &&
+        (pathSide === undefined || part.side === undefined || part.side === pathSide)
+    );
+
+    if (renderPart) {
+      return (
+        <React.Fragment key={`${bodyPart.slug ?? ""}:${pathSide ?? "common"}:${path}`}>
+          {renderPart({
+            slug: bodyPart.slug,
+            side: pathSide,
+            selected: selectedPart !== undefined,
+            intensity: selectedPart?.intensity,
+            path,
+          })}
+        </React.Fragment>
+      );
+    }
+
+    const partStyles = getPartStyles(bodyPart);
+
+    return (
+      <Path
+        key={path}
+        onPress={
+          isPartDisabled(bodyPart.slug)
+            ? undefined
+            : () =>
+                pathSide === undefined
+                  ? onBodyPartPress?.(bodyPart)
+                  : onBodyPartPress?.(bodyPart, pathSide)
+        }
+        {...(includeAccessibility
+          ? { "aria-disabled": isPartDisabled(bodyPart.slug) }
+          : {})}
+        id={bodyPart.slug}
+        fill={fillColor ?? partStyles.fill}
+        stroke={partStyles.stroke}
+        strokeWidth={partStyles.strokeWidth}
+        d={path}
+      />
+    );
+  };
+
   const renderBodySvg = (bodyToRender: ReadonlyArray<BodyPart>) => {
     const SvgWrapper = gender === "male" ? SvgMaleWrapper : SvgFemaleWrapper;
 
@@ -176,70 +238,24 @@ const Body = ({
       <SvgWrapper side={side} scale={scale} border={border}>
         {mergedBodyParts(bodyToRender).map((bodyPart: ExtendedBodyPart) => {
           const commonPaths = (bodyPart.path?.common || []).map((path) => {
-            const partStyles = getPartStyles(bodyPart);
             const fillColor = getColorToFill(bodyPart);
 
-            return (
-              <Path
-                key={path}
-                onPress={
-                  isPartDisabled(bodyPart.slug)
-                    ? undefined
-                    : () => onBodyPartPress?.(bodyPart)
-                }
-                aria-disabled={isPartDisabled(bodyPart.slug)}
-                id={bodyPart.slug}
-                fill={fillColor ?? partStyles.fill}
-                stroke={partStyles.stroke}
-                strokeWidth={partStyles.strokeWidth}
-                d={path}
-              />
-            );
+            return renderBodyPartPath(bodyPart, path, undefined, fillColor, true);
           });
 
           const leftPaths = (bodyPart.path?.left || []).map((path) => {
             const isOnlyRight =
               data.find((d) => d.slug === bodyPart.slug)?.side === "right";
-            const partStyles = getPartStyles(bodyPart);
             const fillColor = isOnlyRight ? defaultFill : getColorToFill(bodyPart);
 
-            return (
-              <Path
-                key={path}
-                onPress={
-                  isPartDisabled(bodyPart.slug)
-                    ? undefined
-                    : () => onBodyPartPress?.(bodyPart, "left")
-                }
-                id={bodyPart.slug}
-                fill={fillColor ?? partStyles.fill}
-                stroke={partStyles.stroke}
-                strokeWidth={partStyles.strokeWidth}
-                d={path}
-              />
-            );
+            return renderBodyPartPath(bodyPart, path, "left", fillColor, false);
           });
           const rightPaths = (bodyPart.path?.right || []).map((path) => {
             const isOnlyLeft =
               data.find((d) => d.slug === bodyPart.slug)?.side === "left";
-            const partStyles = getPartStyles(bodyPart);
             const fillColor = isOnlyLeft ? defaultFill : getColorToFill(bodyPart);
 
-            return (
-              <Path
-                key={path}
-                onPress={
-                  isPartDisabled(bodyPart.slug)
-                    ? undefined
-                    : () => onBodyPartPress?.(bodyPart, "right")
-                }
-                id={bodyPart.slug}
-                fill={fillColor ?? partStyles.fill}
-                stroke={partStyles.stroke}
-                strokeWidth={partStyles.strokeWidth}
-                d={path}
-              />
-            );
+            return renderBodyPartPath(bodyPart, path, "right", fillColor, false);
           });
 
           return [...commonPaths, ...leftPaths, ...rightPaths];
